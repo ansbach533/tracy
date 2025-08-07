@@ -116,8 +116,12 @@ extern "C" typedef BOOL (WINAPI *t_GetLogicalProcessorInformationEx)( LOGICAL_PR
 static std::uint16_t dataPort;
 static std::uint16_t broadcastPort;
 
+static std::atomic<bool> forceClose = false;
 namespace tracy
 {
+    void TracyForceClose() {
+        forceClose = true;
+    }
 #ifdef __ANDROID__
 // Implementation helpers of EnsureReadable(address).
 // This is so far only needed on Android, where it is common for libraries to be mapped
@@ -1061,7 +1065,7 @@ static void CrashHandler( int signal, siginfo_t* info, void* /*ucontext*/ )
     {
         if( ep->d_name[0] == '.' ) continue;
         int tid = atoi( ep->d_name );
-        if( tid != selfTid && tid != s_profilerTid )
+    if( tid != selfTid && tid != s_profilerTid )
         {
             syscall( SYS_tkill, tid, TRACY_CRASH_SIGNAL );
         }
@@ -1823,6 +1827,9 @@ void Profiler::Worker()
         int keepAlive = 0;
         for(;;)
         {
+            if (forceClose) {
+                break;
+            }
             ProcessSysTime();
             const auto status = Dequeue( token );
             const auto serialStatus = DequeueSerial();
@@ -1930,6 +1937,9 @@ void Profiler::Worker()
     // Client is exiting. Send items remaining in queues.
     for(;;)
     {
+        if (forceClose) {
+            break;
+        }
         const auto status = Dequeue( token );
         const auto serialStatus = DequeueSerial();
         if( status == DequeueStatus::ConnectionLost || serialStatus == DequeueStatus::ConnectionLost )
@@ -1945,6 +1955,9 @@ void Profiler::Worker()
 
         while( m_sock->HasData() )
         {
+            if (forceClose) {
+                break;
+            }
             if( !HandleServerQuery() )
             {
                 m_shutdownFinished.store( true, std::memory_order_relaxed );
@@ -1974,8 +1987,14 @@ void Profiler::Worker()
     // Handle remaining server queries
     for(;;)
     {
+        if (forceClose) {
+            break;
+        }
         while( m_sock->HasData() )
         {
+            if (forceClose) {
+                break;
+            }
             if( !HandleServerQuery() )
             {
                 m_shutdownFinished.store( true, std::memory_order_relaxed );
@@ -1985,6 +2004,9 @@ void Profiler::Worker()
 #ifdef TRACY_HAS_CALLSTACK
         for(;;)
         {
+            if (forceClose) {
+                break;
+            }
             auto si = m_symbolQueue.front();
             if( !si ) break;
             HandleSymbolQueueItem( *si );

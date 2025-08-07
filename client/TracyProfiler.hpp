@@ -63,6 +63,7 @@ struct GpuCtxWrapper
     GpuCtx* ptr;
 };
 
+TRACY_API void TracyForceClose();
 TRACY_API moodycamel::ConcurrentQueue<QueueItem>::ExplicitProducer* GetToken();
 TRACY_API Profiler& GetProfiler();
 TRACY_API std::atomic<uint32_t>& GetLockCounter();
