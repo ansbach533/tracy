@@ -116,7 +116,7 @@ extern "C" typedef BOOL (WINAPI *t_GetLogicalProcessorInformationEx)( LOGICAL_PR
 static std::uint16_t dataPort;
 static std::uint16_t broadcastPort;
 
-static std::atomic<bool> forceClose = false;
+static std::atomic<bool> forceClose{false};
 namespace tracy
 {
     void TracyForceClose() {
